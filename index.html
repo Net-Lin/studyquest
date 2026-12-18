@@ -440,6 +440,28 @@ select option{background:#0d1425;color:#eaf0ff}
   .brand-txt span{display:none}
   .logo{width:30px;height:30px;font-size:15px}
 }
+
+/* ================= 笔记 / 思维导图 ================= */
+.acc-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;line-height:1.7}
+.acc-bar b{font-size:16px;font-weight:800}
+.note-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card2);cursor:pointer;transition:.22s}
+.note-item:hover{border-color:var(--line2);transform:translateY(-1px)}
+.ni-main{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ni-main b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ni-main span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ni-side{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.note-empty{padding:18px;border:1px dashed var(--line2);border-radius:14px;color:var(--ink-faint);font-size:13px;text-align:center;line-height:1.8}
+.note-edit{width:100%;min-height:210px;border-radius:14px;padding:14px;font-size:13.5px;line-height:1.9;font-family:inherit;resize:vertical;background:var(--card2);border:1px solid var(--line);color:var(--ink);outline:none}
+.note-edit:focus{border-color:var(--accent)}
+.mind-wrap{margin-top:12px;border:1px solid var(--line);border-radius:16px;background:var(--card2);overflow:auto;max-height:62vh}
+.mind-wrap svg{display:block;color:var(--ink)}
+.mind-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.mind-legend{font-size:12px;color:var(--ink-faint);margin-top:8px;line-height:1.8}
+@media(max-width:560px){
+  #v-notes .card-head{flex-wrap:wrap;gap:8px}
+  #mind-note{max-width:100%!important;width:100%}
+  .mind-tools .btn{flex:1 1 auto;justify-content:center}
+}
 </style>
 </head>
 <body>
@@ -466,6 +488,7 @@ select option{background:#0d1425;color:#eaf0ff}
       <button class="tab" data-view-btn="wrong"><span>错题本</span></button>
       <button class="tab" data-view-btn="sched"><span>日程</span></button>
       <button class="tab" data-view-btn="links"><span>资料</span></button>
+      <button class="tab" data-view-btn="notes"><span>笔记</span></button>
       <button class="tab" data-view-btn="ai"><span>AI 答疑</span></button>
     </nav>
     <div class="tools">
@@ -764,6 +787,54 @@ select option{background:#0d1425;color:#eaf0ff}
     <div id="link-groups" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(288px,1fr));gap:14px"></div>
   </section>
 
+  <!-- ============ 视图：笔记 ============ -->
+  <section class="view" id="v-notes">
+    <div class="card reveal" style="margin-bottom:16px">
+      <div class="card-head">
+        <div class="card-title"><i>📒</i><span>我的笔记</span></div>
+        <span class="pill" id="note-count">0 篇</span>
+      </div>
+      <div class="acc-bar">
+        <span class="card-desc">本机账号</span><b id="acc-name">我</b>
+        <button class="btn sm ghost" id="acc-rename"><span>改名</span></button>
+        <span class="card-desc">一台设备只对应一个账号，笔记只存在这台手机里；换设备就是另一个账号，内容不会自动同步。</span>
+      </div>
+    </div>
+    <div class="two-col" style="margin-top:0">
+      <div class="card reveal">
+        <div class="card-head"><div class="card-title"><i>✍️</i><span>新建 / 粘贴笔记</span></div></div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <input id="note-title" maxlength="40" placeholder="笔记标题，例如：计算机网络 第三章">
+          <textarea id="note-text" class="note-edit" placeholder="把课件、老师发的资料、自己的提纲粘进来。支持 Markdown 标题（#、##）、一、二、和 - 列表，用来生成思维导图。"></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <label class="btn" style="cursor:pointer"><span>📎 上传文件</span><input type="file" id="note-file" accept=".txt,.md,.markdown,.csv,text/*" style="display:none"></label>
+            <button class="btn primary" id="note-add"><span>保存笔记</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="card reveal">
+        <div class="card-head"><div class="card-title"><i>🗂️</i><span>笔记列表</span></div><span class="card-desc">点开可编辑、导出、生成导图</span></div>
+        <div id="note-list" style="display:flex;flex-direction:column;gap:10px;max-height:430px;overflow:auto"></div>
+      </div>
+    </div>
+    <div class="card reveal" style="margin-top:16px">
+      <div class="card-head">
+        <div class="card-title"><i>🧠</i><span>思维导图</span></div>
+        <select id="mind-note" style="max-width:240px"></select>
+      </div>
+      <p class="card-desc">按笔记里的标题层级自动排版，一屏看清结构。可以缩放、全屏看、导出成图片。</p>
+      <div class="mind-tools">
+        <button class="btn sm ghost" id="mind-out"><span>−</span></button>
+        <button class="btn sm ghost" id="mind-in"><span>＋</span></button>
+        <button class="btn sm" id="mind-fit"><span>适应屏幕</span></button>
+        <button class="btn sm" id="mind-full"><span>全屏看</span></button>
+        <button class="btn sm primary" id="mind-png"><span>导出 PNG</span></button>
+      </div>
+      <div class="mind-wrap" id="mind-wrap"><div id="mind-stage"></div></div>
+      <p class="mind-legend">排版规则：「#」是一级分支，「##」二级，「一、/ 1. / - 」是再下一层要点。笔记分得越清楚，导图越好看。</p>
+    </div>
+  </section>
+
   <!-- ============ 视图：AI ============ -->
   <section class="view" id="v-ai">
     <div class="two-col ai-cols">
@@ -829,6 +900,16 @@ select option{background:#0d1425;color:#eaf0ff}
   <div style="display:flex;gap:8px;margin-top:12px">
     <button class="btn primary" id="pomo-toggle" style="flex:1;justify-content:center"><span>开始</span></button>
     <button class="btn" id="pomo-reset"><span>重置</span></button>
+  </div>
+  <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="card-desc" style="flex:0 0 auto">结束铃声</span>
+      <select id="pomo-sound" style="flex:1"></select>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn sm ghost" id="pomo-sound-try" style="flex:1;justify-content:center"><span>试听</span></button>
+      <label class="btn sm" style="cursor:pointer;flex:1;justify-content:center"><span>上传铃声</span><input type="file" id="pomo-sound-file" accept="audio/*" style="display:none"></label>
+    </div>
   </div>
   <p class="card-desc" id="pomo-stat" style="margin-top:10px;text-align:center">今日 0 个番茄</p>
 </div>
@@ -1019,7 +1100,10 @@ function defaultState() {
     wordDays: {},
     wordPref: { bank: 'all', count: 8 },
     ai: { endpoint: '', model: '', key: '' },
-    chat: []
+    chat: [],
+    notes: [],
+    acct: { name: '' },
+    sound: { type: 'chime', src: '', name: '' }
   };
 }
 function loadState() {
@@ -1027,7 +1111,7 @@ function loadState() {
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { raw = null; }
   if (!raw || typeof raw !== 'object') return def;
-  Object.keys(def).forEach(k => { if (raw[k] !== undefined && raw[k] !== null) def[k] = raw[k]; });
+  Object.keys(raw).forEach(k => { if (raw[k] !== undefined && raw[k] !== null) def[k] = raw[k]; });
   if (!Array.isArray(def.subjects) || !def.subjects.length) def.subjects = defaultState().subjects;
   if (!def.ai) def.ai = { endpoint: '', model: '', key: '' };
   return def;
@@ -1152,7 +1236,7 @@ function stopAuto() { if (autoTimer) { clearInterval(autoTimer); autoTimer = nul
    ========================================================= */
 const RENDER = {
   dash: renderDash, checkin: renderCheckin, words: renderWords, level: renderLevel, team: renderTeam,
-  paper: renderPaper, wrong: renderWrong, sched: renderSched, links: renderLinks, ai: renderAI
+  paper: renderPaper, wrong: renderWrong, sched: renderSched, links: renderLinks, notes: renderNotes, ai: renderAI
 };
 let currentView = 'dash';
 function switchView(name) {
@@ -1838,14 +1922,28 @@ function markWord(kind) {
   renderWords(); renderDash();
   if (currentView === 'level') renderLevel();
 }
+let sayAudio = null;
 function sayWord(word) {
-  if (!('speechSynthesis' in window)) { toast('当前浏览器不支持发音'); return; }
+  const w = String(word || '').trim();
+  if (!w) return;
   try {
-    const u = new SpeechSynthesisUtterance(word);
-    u.lang = 'en-US'; u.rate = 0.88;
+    if (sayAudio) { sayAudio.pause(); sayAudio = null; }
+    sayAudio = new Audio('https://dict.youdao.com/dictvoice?type=2&audio=' + encodeURIComponent(w));
+    sayAudio.volume = 1;
+    const p = sayAudio.play();
+    if (p && p.catch) p.catch(() => speakTTS(w));
+  } catch (e) { speakTTS(w); }
+}
+function speakTTS(w) {
+  if (!('speechSynthesis' in window)) { toast('这台设备不支持发音，换个浏览器试试'); return; }
+  try {
+    const u = new SpeechSynthesisUtterance(w);
+    u.lang = 'en-US'; u.rate = 0.85;
+    const vs = window.speechSynthesis.getVoices().filter(v => /en/i.test(v.lang));
+    if (vs.length) u.voice = vs[0];
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
-  } catch (e) { toast('发音失败'); }
+  } catch (e) { toast('发音失败，检查一下媒体音量'); }
 }
 
 /* ---------- 单词小测 ---------- */
@@ -2331,22 +2429,96 @@ function pomoReset() {
   clearInterval(POMO.timer); POMO.timer = null; POMO.run = false;
   POMO.left = POMO.mins * 60; pomoRender();
 }
-function beep() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    const ctx = new AC();
-    [0, 0.2, 0.4].forEach((t, i) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine'; o.frequency.value = [784, 988, 1319][i];
-      o.connect(g); g.connect(ctx.destination);
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.18);
-      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.22);
-    });
-    setTimeout(() => ctx.close(), 1400);
-  } catch (e) { }
+const SOUNDS = [
+  ['chime', '清脆铃（默认）'], ['bell', '钟声'], ['wood', '木鱼'], ['bird', '鸟鸣'], ['custom', '自定义上传']
+];
+function soundData() {
+  if (!S.sound || typeof S.sound !== 'object') S.sound = { type: 'chime', src: '', name: '' };
+  if (!S.sound.type) S.sound.type = 'chime';
+  return S.sound;
+}
+function renderSoundOptions() {
+  const sel = $('#pomo-sound');
+  if (!sel) return;
+  const sd = soundData();
+  sel.innerHTML = SOUNDS.map(o => '<option value="' + o[0] + '"' + (sd.type === o[0] ? ' selected' : '') + '>' +
+    (o[0] === 'custom' && sd.name ? '自定义：' + esc(sd.name) : o[1]) + '</option>').join('');
+}
+function beep() { ring(); }
+function ring() {
+  const sd = soundData();
+  if (sd.type === 'custom' && sd.src) {
+    try {
+      const a = new Audio(sd.src);
+      a.volume = 0.95;
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(() => toneChime());
+      return;
+    } catch (e) { toneChime(); return; }
+  }
+  if (sd.type === 'bell') return toneBell();
+  if (sd.type === 'wood') return toneWood();
+  if (sd.type === 'bird') return toneBird();
+  return toneChime();
+}
+function toneCtx() {
+  try { return new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+}
+function toneChime() {
+  const ctx = toneCtx(); if (!ctx) return;
+  [[0, 784], [0.2, 988], [0.4, 1319]].forEach(p => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = p[1];
+    o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime + p[0]);
+    g.gain.exponentialRampToValueAtTime(0.24, ctx.currentTime + p[0] + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + p[0] + 0.2);
+    o.start(ctx.currentTime + p[0]); o.stop(ctx.currentTime + p[0] + 0.24);
+  });
+  setTimeout(() => ctx.close(), 1600);
+}
+function toneBell() {
+  const ctx = toneCtx(); if (!ctx) return;
+  [523.25, 1046.5].forEach((f, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = f;
+    o.connect(g); g.connect(ctx.destination);
+    const t = ctx.currentTime + i * 0.02;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.2, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+    o.start(t); o.stop(t + 1.7);
+  });
+  setTimeout(() => ctx.close(), 2400);
+}
+function toneWood() {
+  const ctx = toneCtx(); if (!ctx) return;
+  [0, 0.28].forEach(t => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'square'; o.frequency.value = 210;
+    o.connect(g); g.connect(ctx.destination);
+    const s0 = ctx.currentTime + t;
+    g.gain.setValueAtTime(0.0001, s0);
+    g.gain.exponentialRampToValueAtTime(0.16, s0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, s0 + 0.12);
+    o.start(s0); o.stop(s0 + 0.14);
+  });
+  setTimeout(() => ctx.close(), 1000);
+}
+function toneBird() {
+  const ctx = toneCtx(); if (!ctx) return;
+  [0, 0.16, 0.46, 0.62].forEach((t, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(1500 - i % 2 * 300, ctx.currentTime + t);
+    o.frequency.exponentialRampToValueAtTime(2400 - i % 2 * 400, ctx.currentTime + t + 0.12);
+    o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+    g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.13);
+    o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.15);
+  });
+  setTimeout(() => ctx.close(), 1200);
 }
 
 
@@ -2416,6 +2588,264 @@ function importTeamFromHash() {
   history.replaceState(null, '', location.pathname + location.search + '#team');
   setTimeout(() => toast('已进入「' + t.name + '」，今天一起打卡'), 600);
   return true;
+}
+
+/* =========================================================
+   14.9 笔记 / 生成文字 / 文档 / 思维导图
+   ========================================================= */
+const NOTE_LIMIT = 12;
+const NOTE_CHARS = 60000;
+let mindCurrent = '';
+let mindZoom = 1;
+let sheetNoteId = '';
+
+function notesData() {
+  if (!Array.isArray(S.notes)) S.notes = [];
+  return S.notes;
+}
+function acctName() {
+  if (!S.acct || typeof S.acct !== 'object') S.acct = { name: '' };
+  if (!S.acct.name) S.acct.name = (S.buddy && S.buddy.name) || '我';
+  return S.acct.name;
+}
+function renderNotes() {
+  const list = notesData().slice().sort((a, b) => (b.at || 0) - (a.at || 0));
+  $('#acc-name').textContent = acctName();
+  $('#note-count').textContent = list.length + ' 篇';
+  $('#note-list').innerHTML = list.length ? list.map(n =>
+    '<div class="note-item" data-note-open="' + n.id + '">' +
+      '<div class="ni-main"><b>' + esc(n.title || '未命名笔记') + '</b>' +
+      '<span class="card-desc">' + esc((n.text || '').replace(/\s+/g, ' ').slice(0, 40)) + '…</span></div>' +
+      '<div class="ni-side"><span class="pill">' + (n.text || '').length + ' 字</span>' +
+      '<button class="close-x" data-note-del="' + n.id + '" style="width:24px;height:24px;font-size:13px">×</button></div>' +
+    '</div>').join('')
+    : '<div class="note-empty">还没有笔记。<br>把老师发的资料、自己的提纲粘到左边，或者上传 .txt / .md 文件。</div>';
+  const sel = $('#mind-note');
+  if (mindCurrent && !list.some(n => n.id === mindCurrent)) mindCurrent = '';
+  if (!mindCurrent && list.length) mindCurrent = list[0].id;
+  sel.innerHTML = list.length ? list.map(n => '<option value="' + n.id + '"' + (n.id === mindCurrent ? ' selected' : '') + '>' +
+    esc(n.title || '未命名笔记') + '</option>').join('') : '<option value="">先保存一篇笔记</option>';
+  renderMind();
+}
+function saveNoteFromForm() {
+  const title = ($('#note-title').value || '').trim();
+  const text = ($('#note-text').value || '').trim();
+  if (!title && !text) { toast('先写点内容再保存'); return; }
+  if (text.length > NOTE_CHARS) { toast('这篇太长了，拆成两篇吧'); return; }
+  if (notesData().length >= NOTE_LIMIT) { toast('本机最多存 ' + NOTE_LIMIT + ' 篇，先删一篇旧的'); return; }
+  const n = { id: uid(), title: title || ('笔记 ' + (notesData().length + 1)), text: text, at: Date.now() };
+  notesData().push(n);
+  mindCurrent = n.id;
+  save();
+  $('#note-title').value = ''; $('#note-text').value = '';
+  renderNotes();
+  toast('已保存，下面就能看导图了');
+}
+function noteOpen(id) {
+  const n = notesData().find(x => x.id === id);
+  if (!n) return;
+  sheetNoteId = id;
+  openSheet(
+    '<div class="sheet-head"><div><h3>' + esc(n.title || '未命名笔记') + '</h3>' +
+    '<div class="sheet-sub">' + (n.text || '').length + ' 字 · 本机账号 ' + esc(acctName()) + '</div></div>' +
+    '<button class="close-x" id="sheet-close">×</button></div>' +
+    '<input id="ns-title" maxlength="40" value="' + esc(n.title || '') + '" style="width:100%;margin:12px 0 10px">' +
+    '<textarea id="ns-text" class="note-edit" style="min-height:230px">' + esc(n.text || '') + '</textarea>' +
+    '<div class="mind-tools">' +
+      '<button class="btn sm primary" data-ns="save"><span>保存修改</span></button>' +
+      '<button class="btn sm" data-ns="sum"><span>提炼要点</span></button>' +
+      '<button class="btn sm" data-ns="doc"><span>导出 Word</span></button>' +
+      '<button class="btn sm" data-ns="md"><span>导出 Markdown</span></button>' +
+      '<button class="btn sm ghost" data-ns="mind"><span>生成思维导图</span></button>' +
+    '</div>' +
+    '<div id="ns-out" style="margin-top:14px"></div>'
+  );
+}
+function nsRead() {
+  return {
+    title: (($('#ns-title') && $('#ns-title').value) || '').trim(),
+    text: (($('#ns-text') && $('#ns-text').value) || '').slice(0, NOTE_CHARS)
+  };
+}
+function nsSave() {
+  const n = notesData().find(x => x.id === sheetNoteId);
+  if (!n) return null;
+  const v = nsRead();
+  if (v.title) n.title = v.title;
+  n.text = v.text;
+  n.at = Date.now();
+  mindCurrent = n.id;
+  save(); renderNotes();
+  return n;
+}
+function noteMarkdown(n) {
+  const text = (n.text || '').trim();
+  const lines = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const clean = s => s.replace(/^#{1,6}\s*/, '').replace(/^[-*•·]\s*/, '').replace(/^[（(]?\d+[）)、.．]\s*/, '').trim();
+  const heads = lines.filter(l => /^#{1,6}\s/.test(l)).map(clean).slice(0, 8);
+  const bullets = lines.filter(l => /^[-*•·]\s/.test(l)).map(clean).slice(0, 10);
+  const keys = lines.filter(l => /定义|定理|公式|注意|易错|考点|重点|步骤|结论|方法/.test(l)).map(clean).slice(0, 6);
+  const pool = (text.match(/[\u4e00-\u9fa5]{2,6}/g) || []);
+  const freq = {};
+  pool.forEach(w => { freq[w] = (freq[w] || 0) + 1; });
+  const stop = /^(我们|你们|他们|可以|这个|那个|就是|不是|一个|所以|因为|但是|如果|然后|以及|还有|现在|今天|什么|怎么|时候|这样|那样|比较|非常)$/;
+  const top = Object.keys(freq).filter(w => freq[w] > 1 && !stop.test(w)).sort((a, b) => freq[b] - freq[a]).slice(0, 8);
+  const pathHeads = heads.slice(0, 2).join(' · ');
+  const plainLine = lines.filter(l => !/^#/.test(l) && !/^[-*•·]/.test(l) && !/^[（(]?\d+[）)、.．]/.test(l))[0] || '';
+  const brief = pathHeads
+    ? (plainLine ? pathHeads + '：' + clean(plainLine).slice(0, 40) : pathHeads + '（共 ' + lines.length + ' 条内容）')
+    : (plainLine ? clean(plainLine).slice(0, 70) : '（原文太短，直接看正文）');
+  let out = '# ' + (n.title || '笔记') + ' · 要点整理\n\n';
+  out += '> 原始笔记 ' + text.length + ' 字，整理于 ' + new Date().toLocaleDateString('zh-CN') + '，账号：' + acctName() + '\n\n';
+  out += '## 一句话概括\n' + brief + '\n\n';
+  if (heads.length) out += '## 结构\n' + heads.map(h => '- ' + h).join('\n') + '\n\n';
+  if (bullets.length) out += '## 要点\n' + bullets.map(h => '- ' + h).join('\n') + '\n\n';
+  if (keys.length) out += '## 考点 / 易错\n' + keys.map(h => '- ' + h).join('\n') + '\n\n';
+  if (top.length) out += '## 高频词\n' + top.join(' · ') + '\n\n';
+  out += '## 复习建议\n- 先按「结构」背框架，再回头补细节\n- 只留记不住的，剩下的划掉\n- 合上笔记，用导图复述一遍\n';
+  return out;
+}
+function mdToHtml(md) {
+  const out = [];
+  md.split(/\r?\n/).forEach(line => {
+    const l = line.trim();
+    if (!l) return;
+    let m;
+    if ((m = l.match(/^(#{1,4})\s*(.+)$/))) {
+      const lv = Math.min(4, m[1].length + 1);
+      out.push('<h' + lv + '>' + esc(m[2]) + '</h' + lv + '>');
+      return;
+    }
+    if (/^[-*]\s+/.test(l)) { out.push('<p class="li">· ' + esc(l.replace(/^[-*]\s+/, '')) + '</p>'); return; }
+    if (/^>/.test(l)) { out.push('<p style="color:#777">' + esc(l.replace(/^>\s?/, '')) + '</p>'); return; }
+    out.push('<p>' + esc(l) + '</p>');
+  });
+  return out.join('\n');
+}
+function dl(content, name, type) {
+  const blob = content instanceof Blob ? content : new Blob([content], { type: type || 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('已开始下载：' + name);
+}
+function noteDoc(n) {
+  const body = mdToHtml(noteMarkdown(n));
+  const html = '<html><head><meta charset="utf-8"><title>' + esc(n.title || '笔记') + '</title>' +
+    '<style>body{font-family:"宋体",serif;font-size:14px;line-height:1.9;margin:48px}h1{font-size:20px;text-align:center}' +
+    'h2{font-size:16px;margin-top:18px}p{margin:6px 0}.li{margin-left:16px}</style></head><body>' + body +
+    '<p style="margin-top:28px;color:#888;font-size:12px">导出时间：' + new Date().toLocaleString('zh-CN') + ' · ' + esc(acctName()) + '</p></body></html>';
+  dl('\ufeff' + html, (n.title || '笔记') + '.doc', 'application/msword');
+}
+/* ---------- 思维导图 ---------- */
+function mindBuild(n) {
+  const root = { t: (n.title || '我的笔记').slice(0, 16), c: [] };
+  let branch = null;
+  const push = (txt, toBranch) => {
+    const t = String(txt).replace(/^[#\-\*•·\s]+/, '').replace(/[。；;]+$/, '').trim();
+    if (!t) return null;
+    const node = { t: t.slice(0, 18), c: [] };
+    if (toBranch && branch) branch.c.push(node);
+    else root.c.push(node);
+    return node;
+  };
+  (n.text || '').split(/\r?\n/).forEach(raw => {
+    const line = raw.replace(/\t/g, ' ').trim();
+    if (!line) return;
+    let m;
+    if ((m = line.match(/^#{1,2}\s*(.+)$/))) { branch = push(m[1], false); return; }
+    if ((m = line.match(/^#{3,6}\s*(.+)$/))) { push(m[1], true); return; }
+    if ((m = line.match(/^[（(]?[一二三四五六七八九十]+[）)、.．]\s*(.+)$/))) { branch = push(m[1], false); return; }
+    if ((m = line.match(/^[（(]?\d+[）)、.．]\s*(.+)$/))) { push(m[1], true); return; }
+    if ((m = line.match(/^[-*•·]\s*(.+)$/))) { push(m[1], true); return; }
+    line.split(/[。；;]/).forEach(seg => { if (seg.trim().length > 2) push(seg, true); });
+  });
+  root.c = root.c.slice(0, 7);
+  root.c.forEach(b => { if (b) b.c = (b.c || []).slice(0, 5); });
+  if (!root.c.length) root.c = [{ t: '（还没分出层级）', c: [] }];
+  return root;
+}
+function mindLayout(root) {
+  const nodes = [];
+  let cursor = 0;
+  const GAP = 35;
+  function walk(node, depth) {
+    node.d = depth;
+    node.w = Math.min(236, 30 + Array.from(node.t).length * 13.6);
+    if (!node.c || !node.c.length) { node.y = cursor; cursor += GAP; }
+    else { node.c.forEach(k => walk(k, depth + 1)); node.y = (node.c[0].y + node.c[node.c.length - 1].y) / 2; }
+    nodes.push(node);
+  }
+  walk(root, 0);
+  const colW = [];
+  nodes.forEach(nd => { colW[nd.d] = Math.max(colW[nd.d] || 0, nd.w); });
+  let acc = 22;
+  const colX = colW.map(w => { const x = acc; acc += (w || 120) + 52; return x; });
+  nodes.forEach(nd => { nd.x = colX[nd.d]; });
+  return { nodes: nodes, width: acc + 26, height: Math.max(160, cursor + 24) };
+}
+function mindSVG(n, scale) {
+  const lay = mindLayout(mindBuild(n));
+  const s = scale || 1;
+  const W = Math.round(lay.width * s), H = Math.round(lay.height * s);
+  let body = '';
+  lay.nodes.forEach(node => {
+    (node.c || []).forEach(k => {
+      const x1 = node.x + node.w, y1 = node.y + 14, x2 = k.x, y2 = k.y + 14, mx = (x1 + x2) / 2;
+      body += '<path d="M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + x2 + ' ' + y2 +
+        '" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="1.6"/>';
+    });
+  });
+  lay.nodes.forEach(node => {
+    const fill = node.d === 0 ? 'url(#mgrad)' : node.d === 1 ? 'rgba(122,162,255,.18)' : 'rgba(148,163,184,.14)';
+    const stroke = node.d === 0 ? 'none' : 'rgba(148,163,184,.34)';
+    const col = node.d === 0 ? '#08101f' : 'currentColor';
+    body += '<g><rect x="' + node.x + '" y="' + node.y + '" width="' + node.w + '" height="28" rx="10" fill="' + fill +
+      '" stroke="' + stroke + '"/><text x="' + (node.x + 11) + '" y="' + (node.y + 18.8) + '" font-size="13.2" font-weight="' +
+      (node.d < 2 ? 600 : 400) + '" fill="' + col + '" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">' +
+      esc(node.t) + '</text></g>';
+  });
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + lay.width + ' ' + lay.height + '" width="' + W + '" height="' + H + '">' +
+    '<defs><linearGradient id="mgrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7aa2ff"/>' +
+    '<stop offset="1" stop-color="#34d399"/></linearGradient></defs>' + body + '</svg>';
+}
+function mindFitScale(n) {
+  const wrap = $('#mind-wrap');
+  if (!wrap || !wrap.clientWidth) return 1;
+  const lay = mindLayout(mindBuild(n));
+  return Math.max(0.4, Math.min(1, (wrap.clientWidth - 24) / lay.width));
+}
+function renderMind() {
+  const stage = $('#mind-stage');
+  if (!stage) return;
+  const n = notesData().find(x => x.id === mindCurrent);
+  if (!n) { stage.innerHTML = '<div class="note-empty" style="margin:14px">先保存一篇笔记，导图会自动生成</div>'; return; }
+  const base = window.innerWidth < 560 ? mindFitScale(n) : 1;
+  stage.innerHTML = mindSVG(n, mindZoom * base);
+}
+function mindPNG(svg) {
+  if (!svg) { toast('还没有导图'); return; }
+  const clone = svg.cloneNode(true);
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  clone.setAttribute('style', 'color:#eaf0ff;background:#0f1626');
+  const vb = (svg.getAttribute('viewBox') || '0 0 800 600').split(' ');
+  const w = +vb[2] || 800, h = +vb[3] || 600;
+  const data = new XMLSerializer().serializeToString(clone);
+  const img = new Image();
+  img.onload = function () {
+    const c = document.createElement('canvas');
+    const k = Math.min(3, Math.max(2, 2200 / w));
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0f1626'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.drawImage(img, 0, 0);
+    c.toBlob(function (b) { if (b) dl(b, '思维导图.png'); else toast('导出失败，截屏也行'); });
+  };
+  img.onerror = function () { toast('导出失败，直接截屏也可以'); };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(data);
 }
 
 /* =========================================================
@@ -2705,7 +3135,7 @@ function initThemePanel() {
 /* =========================================================
    14.7 分享与打卡码
    ========================================================= */
-const SHARE_URL = 'https://4mh8pmqay0asv.doubao.link/app/app_17m55empdys';
+const SHARE_URL = 'https://net-lin.github.io/studyquest/';
 const DEFAULT_SHARE = 'https://net-lin.github.io/studyquest/';
 function b64enc(str) {
   return btoa(unescape(encodeURIComponent(str))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -2931,6 +3361,131 @@ $('#team-goal').addEventListener('change', e => {
   const v = Math.max(1, Math.min(200, parseInt(e.target.value, 10) || 12));
   teamData().goal = v; e.target.value = v; save(); renderTeam();
 });
+
+/* ---------- 笔记 / 导图 / 铃声 ---------- */
+document.addEventListener('click', e => {
+  const op = e.target.closest('[data-note-open]');
+  if (op) { noteOpen(op.dataset.noteOpen); return; }
+  const dp = e.target.closest('[data-note-del]');
+  if (dp) {
+    e.stopPropagation();
+    const id = dp.dataset.noteDel;
+    if (confirm('删掉这篇笔记？')) {
+      S.notes = notesData().filter(x => x.id !== id);
+      if (mindCurrent === id) mindCurrent = '';
+      save(); renderNotes(); toast('已删除');
+    }
+    return;
+  }
+  if (e.target.closest('#note-add')) { saveNoteFromForm(); return; }
+  if (e.target.closest('#acc-rename')) {
+    const v = prompt('这台设备的账号名（只影响笔记归属显示）', acctName());
+    if (v && v.trim()) {
+      S.acct = S.acct || { name: '' };
+      S.acct.name = v.trim().slice(0, 10);
+      save(); renderNotes(); toast('账号名已改为 ' + S.acct.name);
+    }
+    return;
+  }
+  if (e.target.closest('#mind-in')) { mindZoom = Math.min(2, mindZoom + 0.15); renderMind(); return; }
+  if (e.target.closest('#mind-out')) { mindZoom = Math.max(0.5, mindZoom - 0.15); renderMind(); return; }
+  if (e.target.closest('#mind-fit')) { mindZoom = 1; renderMind(); toast('已恢复 100%'); return; }
+  if (e.target.closest('#mind-full')) {
+    const n = notesData().find(x => x.id === mindCurrent);
+    if (!n) { toast('先保存一篇笔记'); return; }
+    openSheet('<div class="sheet-head"><div><h3>' + esc(n.title || '思维导图') + '</h3>' +
+      '<div class="sheet-sub">可左右滑动查看，长按可保存图片</div></div><button class="close-x" id="sheet-close">×</button></div>' +
+      '<div style="margin-top:14px;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:8px;background:var(--card2)">' +
+      mindSVG(n, 1) + '</div>');
+    return;
+  }
+  if (e.target.closest('#mind-png')) { mindPNG($('#mind-stage svg')); return; }
+  if (e.target.closest('#sheet-close')) { closeSheet(); return; }
+  const ns = e.target.closest('[data-ns]');
+  if (ns) {
+    const kind = ns.dataset.ns;
+    if (kind === 'save') { const n = nsSave(); if (n) { closeSheet(); toast('已保存'); } return; }
+    const n = nsSave();
+    if (!n) return;
+    if (kind === 'sum') {
+      const md = noteMarkdown(n);
+      $('#ns-out').innerHTML = '<div class="mind-tools" style="margin-top:0">' +
+        '<button class="btn sm primary" data-nsout="copy"><span>复制文字</span></button>' +
+        '<button class="btn sm" data-nsout="doc"><span>导出 Word</span></button>' +
+        '<button class="btn sm ghost" data-nsout="new"><span>存为一篇新笔记</span></button></div>' +
+        '<textarea id="ns-sum" class="note-edit" style="min-height:230px;margin-top:10px">' + esc(md) + '</textarea>';
+      return;
+    }
+    if (kind === 'doc') { noteDoc(n); return; }
+    if (kind === 'md') { dl(noteMarkdown(n), (n.title || '笔记') + '.md', 'text/markdown;charset=utf-8'); return; }
+    if (kind === 'mind') {
+      $('#ns-out').innerHTML = '<div class="mind-wrap">' + mindSVG(n, 1) + '</div>' +
+        '<div class="mind-tools"><button class="btn sm primary" data-nsout="png"><span>导出 PNG</span></button></div>';
+      return;
+    }
+  }
+  const no2 = e.target.closest('[data-nsout]');
+  if (no2) {
+    const k = no2.dataset.nsout;
+    if (k === 'copy') { copyText($('#ns-sum').value, '要点已复制'); return; }
+    if (k === 'doc') { const n = notesData().find(x => x.id === sheetNoteId); if (n) noteDoc(n); return; }
+    if (k === 'new') {
+      const txt = $('#ns-sum').value || '';
+      if (notesData().length >= NOTE_LIMIT) { toast('笔记篇数已达上限'); return; }
+      notesData().push({ id: uid(), title: '要点 · ' + new Date().toLocaleDateString('zh-CN'), text: txt, at: Date.now() });
+      save(); renderNotes(); toast('已存为新笔记');
+      return;
+    }
+    if (k === 'png') { mindPNG($('#ns-out svg')); return; }
+  }
+});
+if ($('#note-file')) {
+  $('#note-file').addEventListener('change', ev => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    if (f.size > 2 * 1024 * 1024) { toast('文件太大了，2MB 以内'); ev.target.value = ''; return; }
+    const fr = new FileReader();
+    fr.onload = () => {
+      $('#note-text').value = String(fr.result || '').slice(0, NOTE_CHARS);
+      if (!$('#note-title').value) $('#note-title').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
+      toast('已读入 ' + f.name + '，检查一下再点保存');
+    };
+    fr.onerror = () => toast('读取失败，换个 txt 试试');
+    fr.readAsText(f, 'utf-8');
+    ev.target.value = '';
+  });
+}
+if ($('#mind-note')) {
+  $('#mind-note').addEventListener('change', ev => { mindCurrent = ev.target.value; mindZoom = 1; renderMind(); });
+}
+if ($('#pomo-sound')) {
+  renderSoundOptions();
+  $('#pomo-sound').addEventListener('change', ev => {
+    soundData().type = ev.target.value;
+    save();
+    if (ev.target.value === 'custom' && !soundData().src) toast('还没上传铃声，先点「上传铃声」');
+    else ring();
+  });
+  $('#pomo-sound-try').addEventListener('click', () => ring());
+  $('#pomo-sound-file').addEventListener('change', ev => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    if (f.size > 500 * 1024) { toast('铃声太大了，500KB 以内'); ev.target.value = ''; return; }
+    const fr = new FileReader();
+    fr.onload = () => {
+      const sd = soundData();
+      sd.src = String(fr.result || '');
+      sd.name = f.name.replace(/\.[^.]+$/, '').slice(0, 12);
+      sd.type = 'custom';
+      save(); renderSoundOptions();
+      toast('铃声已设为「' + sd.name + '」');
+      ring();
+    };
+    fr.onerror = () => toast('读取失败，换个音频试试');
+    fr.readAsDataURL(f);
+    ev.target.value = '';
+  });
+}
 
 function init() {
   initThemePanel();
