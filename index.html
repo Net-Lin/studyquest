@@ -683,8 +683,13 @@ select option{background:#0d1425;color:#eaf0ff}
           <select id="mate-kind"></select>
           <button class="btn primary" id="mate-add" style="justify-content:center"><span>拉进队伍</span></button>
         </div>
-        <p class="card-desc" style="margin-top:14px">这是本地版组队：队友的打卡由你在本机代为登记（点 TA 卡片上的 +1），刷新和关页面都不会丢。真正的多人实时同步需要后端，纯前端做不到。</p>
+        <p class="card-desc" style="margin-top:14px">队友行的「代+1」是队长替 TA 记的，会标成「代登记」，别拿它当真实完成。想让数据可信，就让队友在 TA 手机上点「分享 / 二维码 → 复制我的打卡码」，把码发给你，你再粘到「导入打卡码」里，那一行会显示「自报 20:15」。</p>
         <button class="btn ghost" id="team-clear" style="margin-top:12px"><span>清空今日队友打卡</span></button>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn sm ghost" id="btn-backup" style="flex:1;justify-content:center"><span>导出备份</span></button>
+          <label class="btn sm ghost" style="flex:1;justify-content:center;cursor:pointer"><span>导入备份</span><input type="file" id="file-restore" accept=".json,application/json" style="display:none"></label>
+        </div>
+        <p class="card-desc" style="margin-top:8px">换手机、换浏览器（比如从豆包链接换到 github.io 链接）都会读到另一份本地数据，队友和笔记看起来就“没了”。换之前先用这里导出，换完导入回来。</p>
       </div>
     </div>
   </section>
@@ -711,6 +716,15 @@ select option{background:#0d1425;color:#eaf0ff}
         <button class="btn" id="uni-wenku"><span>文库搜</span></button>
       </div>
       <div class="chips" id="uni-chips"></div>
+    </div>
+
+    <div class="card reveal" style="margin-top:16px">
+      <div class="card-head">
+        <div class="card-title"><i>📂</i><span>我的试卷 / 资料（本机）</span></div>
+        <label class="btn sm primary" style="cursor:pointer"><span>上传 PDF / 图片</span><input type="file" id="paper-file" accept=".pdf,image/*,.txt,.md" multiple style="display:none"></label>
+      </div>
+      <p class="card-desc">老师发的卷子、学长学姐的真题，直接传进来就能在本机翻，不用再跳到百度搜。文件只存在这台设备，不会上传到任何服务器。</p>
+      <div id="paper-mine" style="display:flex;flex-direction:column;gap:10px;margin-top:12px"></div>
     </div>
   </section>
 
@@ -1103,6 +1117,7 @@ function defaultState() {
     chat: [],
     notes: [],
     acct: { name: '' },
+    myPapers: [],
     sound: { type: 'chime', src: '', name: '' }
   };
 }
@@ -1405,6 +1420,7 @@ function renderLevel() {
    ========================================================= */
 let paperFilter = '全部';
 function renderPaper() {
+  renderPapers();
   const subs = ['全部'].concat(Array.from(new Set(PAPERS.map(p => p.subject))));
   $('#paper-filter').innerHTML = subs.map(s =>
     '<button class="btn sm ' + (s === paperFilter ? 'primary' : 'ghost') + '" data-paper-filter="' + s + '"><span>' + s + '</span></button>'
@@ -2358,12 +2374,12 @@ function renderTeam() {
     '<span class="rank">' + (i + 1) + '</span>' +
     '<div class="av">' + buddySVG(m) + '</div>' +
     '<div class="m-main"><span class="m-name">' + esc(m.name) + (m.me ? '<i class="pill" style="font-size:9px;padding:1px 7px">我</i>' : '') + '</span>' +
-    '<span class="m-sub">累计 ' + (m.total || 0) + ' 次</span></div>' +
+    '<span class="m-sub">累计 ' + (m.total || 0) + ' 次' + (m.src === 'self' ? ' · 自报 ' + hhmm(m.at) : (m.me ? '' : ' · 代登记')) + '</span></div>' +
     '<div style="display:flex;align-items:center;gap:4px">' +
     (m.me ? '<span class="m-num">' + m.today + '</span>' :
       '<button class="btn sm ghost" data-mate-minus="' + m.id + '" style="padding:2px 8px">−</button>' +
       '<span class="m-num">' + m.today + '</span>' +
-      '<button class="btn sm primary" data-mate-plus="' + m.id + '" style="padding:2px 8px">+1</button>' +
+      '<button class="btn sm primary" data-mate-plus="' + m.id + '" style="padding:2px 8px" title="队长代为登记，不一定是队友真实完成">代+1</button>' +
       '<button class="close-x" data-mate-del="' + m.id + '" style="width:24px;height:24px;font-size:13px">×</button>') +
     '</div></div>').join('');
   $('#mate-kind').innerHTML = BUDDIES.map(b => '<option value="' + b.k + '">' + b.n + '</option>').join('');
@@ -2849,6 +2865,129 @@ function mindPNG(svg) {
 }
 
 /* =========================================================
+   14.10 本机文件库（试卷 / 图片）/ 备份
+   ========================================================= */
+const FILE_DB = 'studyquest_files';
+function hhmm(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  const p = n => (n < 10 ? '0' : '') + n;
+  return p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function fileStore() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) { rej(new Error('no-idb')); return; }
+    const r = indexedDB.open(FILE_DB, 1);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains('files')) db.createObjectStore('files', { keyPath: 'id' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function filePut(rec) {
+  const db = await fileStore();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('files', 'readwrite');
+    tx.objectStore('files').put(rec);
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => rej(tx.error);
+  });
+}
+async function fileGet(id) {
+  const db = await fileStore();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('files', 'readonly');
+    const rq = tx.objectStore('files').get(id);
+    rq.onsuccess = () => res(rq.result || null);
+    rq.onerror = () => rej(rq.error);
+  });
+}
+async function fileRemove(id) {
+  const db = await fileStore();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('files', 'readwrite');
+    tx.objectStore('files').delete(id);
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => rej(tx.error);
+  });
+}
+function papersData() {
+  if (!Array.isArray(S.myPapers)) S.myPapers = [];
+  return S.myPapers;
+}
+function renderPapers() {
+  const box = $('#paper-mine');
+  if (!box) return;
+  const list = papersData().slice().sort((a, b) => (b.at || 0) - (a.at || 0));
+  box.innerHTML = list.length ? list.map(f =>
+    '<div class="note-item" data-paper-open="' + f.id + '">' +
+      '<div class="ni-main"><b>' + esc(f.name) + '</b><span class="card-desc">' +
+      (f.kind === 'pdf' ? 'PDF' : f.kind === 'image' ? '图片' : '文本') + ' · ' +
+      Math.max(1, Math.round((f.size || 0) / 1024)) + ' KB · ' + hhmm(f.at) + '</span></div>' +
+      '<div class="ni-side"><span class="pill">打开</span>' +
+      '<button class="close-x" data-paper-del="' + f.id + '" style="width:24px;height:24px;font-size:13px">×</button></div>' +
+    '</div>').join('')
+    : '<div class="note-empty">还没有本地试卷。点右上角「上传 PDF / 图片」，把老师发的卷子传进来。</div>';
+}
+async function addPaperFiles(files) {
+  const arr = Array.from(files || []);
+  let ok = 0, skip = 0;
+  for (const f of arr) {
+    if (f.size > 25 * 1024 * 1024) { skip++; continue; }
+    const kind = /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name) ? 'pdf' : /^image\//.test(f.type) ? 'image' : 'text';
+    const id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try {
+      await filePut({ id: id, name: f.name, type: f.type, kind: kind, size: f.size, at: Date.now(), blob: f });
+      papersData().push({ id: id, name: f.name, kind: kind, size: f.size, at: Date.now() });
+      ok++;
+    } catch (e) { skip++; }
+  }
+  save(); renderPapers();
+  toast(ok ? ('已加入 ' + ok + ' 份' + (skip ? '，' + skip + ' 份被跳过' : '')) : ('没读进来，可能是' + (skip ? '文件太大或浏览器不允许' : '空文件')));
+}
+async function openPaperFile(id) {
+  const rec = await fileGet(id);
+  if (!rec || !rec.blob) { toast('文件读不到了，重新上传一次'); return; }
+  const url = URL.createObjectURL(rec.blob);
+  if (rec.kind === 'image') {
+    openSheet('<div class="sheet-head"><div><h3>' + esc(rec.name) + '</h3><div class="sheet-sub">本机文件 · 可双指放大</div></div><button class="close-x" id="sheet-close">×</button></div>' +
+      '<div style="margin-top:14px;text-align:center"><img src="' + url + '" style="max-width:100%;border-radius:14px" alt=""></div>');
+    return;
+  }
+  if (rec.kind === 'pdf') {
+    openSheet('<div class="sheet-head"><div><h3>' + esc(rec.name) + '</h3><div class="sheet-sub">PDF 预览 · 打不开就点下方按钮下载</div></div><button class="close-x" id="sheet-close">×</button></div>' +
+      '<div style="margin-top:14px"><iframe src="' + url + '" style="width:100%;height:65vh;border:0;border-radius:14px;background:#fff"></iframe>' +
+      '<div class="mind-tools"><a class="btn sm primary" href="' + url + '" download="' + esc(rec.name) + '"><span>下载这份 PDF</span></a></div></div>');
+    return;
+  }
+  const text = await rec.blob.text();
+  openSheet('<div class="sheet-head"><div><h3>' + esc(rec.name) + '</h3><div class="sheet-sub">文本文件</div></div><button class="close-x" id="sheet-close">×</button></div>' +
+    '<textarea class="note-edit" style="min-height:50vh;margin-top:14px" readonly>' + esc(text.slice(0, 200000)) + '</textarea>');
+}
+function backupData() {
+  const payload = { app: 'studyquest', v: 1, at: Date.now(), state: S };
+  dl(JSON.stringify(payload, null, 2), 'studyquest备份-' + todayKey() + '.json', 'application/json');
+}
+function restoreData(file) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const o = JSON.parse(String(fr.result || ''));
+      const st = o && o.state ? o.state : o;
+      if (!st || typeof st !== 'object' || !st.subjects) throw new Error('bad');
+      if (!confirm('用备份覆盖本机现在的数据？当前的打卡会丢。')) return;
+      Object.keys(st).forEach(k => { S[k] = st[k]; });
+      save(); location.reload();
+    } catch (e) { toast('这个文件不是备份文件'); }
+  };
+  fr.onerror = () => toast('读取失败');
+  fr.readAsText(file, 'utf-8');
+}
+
+/* =========================================================
    15. 事件绑定
    ========================================================= */
 document.addEventListener('click', e => {
@@ -3145,7 +3284,7 @@ function b64dec(str) {
 }
 function myCode() {
   const st = stats();
-  const payload = { v: 1, n: S.buddy.name || '小豆', t: st.todayDone, c: st.checks, s: streakOf(st.dayCount), k: S.buddy.kind || 'cat' };
+  const payload = { v: 2, n: S.buddy.name || '小豆', t: st.todayDone, c: st.checks, s: streakOf(st.dayCount), k: S.buddy.kind || 'cat', at: Date.now() };
   return 'SQ1.' + b64enc(JSON.stringify(payload));
 }
 function parseCode(code) {
@@ -3256,6 +3395,8 @@ function importCodes(text) {
     }
     m.today = Math.max(0, +o.t || 0);
     m.total = Math.max(m.total || 0, +o.c || 0);
+    m.src = 'self';
+    m.at = +o.at || Date.now();
     ok++;
   });
   save(); renderTeam();
@@ -3483,6 +3624,37 @@ if ($('#pomo-sound')) {
     };
     fr.onerror = () => toast('读取失败，换个音频试试');
     fr.readAsDataURL(f);
+    ev.target.value = '';
+  });
+}
+
+/* ---------- 本地试卷 / 备份 ---------- */
+document.addEventListener('click', e => {
+  const po = e.target.closest('[data-paper-open]');
+  if (po) { openPaperFile(po.dataset.paperOpen); return; }
+  const pd = e.target.closest('[data-paper-del]');
+  if (pd) {
+    e.stopPropagation();
+    const id = pd.dataset.paperDel;
+    if (confirm('删掉这份文件？')) {
+      fileRemove(id).catch(() => { });
+      S.myPapers = papersData().filter(x => x.id !== id);
+      save(); renderPapers();
+    }
+    return;
+  }
+  if (e.target.closest('#btn-backup')) { backupData(); return; }
+});
+if ($('#paper-file')) {
+  $('#paper-file').addEventListener('change', ev => {
+    addPaperFiles(ev.target.files);
+    ev.target.value = '';
+  });
+}
+if ($('#file-restore')) {
+  $('#file-restore').addEventListener('change', ev => {
+    const f = ev.target.files && ev.target.files[0];
+    if (f) restoreData(f);
     ev.target.value = '';
   });
 }
